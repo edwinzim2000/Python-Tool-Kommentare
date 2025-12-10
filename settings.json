@@ -1,0 +1,380 @@
+{
+  // ============================================================================
+  // BERECHNUNGSPARAMETER
+  // Steuern das grundlegende Verhalten der Berechnung
+  // ============================================================================
+  "calculation_parameter": {
+    
+    // Materialmodell für die Steifigkeitsberechnung
+    // Optionen:
+    //   "orthotropic"  - Vollständiges orthotropes Modell mit E11, E22, G12, niu12
+    //   "monotropic"   - Vereinfachtes Modell, nur Fasersteifigkeit E11 berücksichtigt
+    //                    (E22 = 0, EMPFOHLEN! Bessere Ergebnisse (siehe Dissertation))
+    //   "degraded"     - Degradiertes Modell mit reduzierten Steifigkeiten
+    //                    (für Simulation nach Matrixschädigung)
+    "material_model": "monotropic",
+    
+    // Wickelsimulation aktivieren/deaktivieren
+    // Werte:
+    //   1 - Vollständige Wickelsimulation mit Lagenoptimierung
+    //       Berechnet fertigbaren Lagenaufbau unter Berücksichtigung der
+    //       technologischen Restriktionen (Bandbreite, Reibung, Wickelwinkel)
+    //   0 - Nur isotensoides Laminat berechnen
+    //       Liefert ideale Dicken- und Winkelverläufe ohne Fertigungsrestriktionen
+    //       (für Vorabschätzungen und Sensitivitätsanalysen)
+    "wound_layup": 1,
+    
+    // Interpolationsschrittweite für die Ausgabe in mm
+    // Bestimmt die Auflösung der exportierten Excel-Tabellen
+    // Kleinere Werte = feinere Auflösung, größere Dateien
+    // Typische Werte: 0.5 - 2.0 mm
+    "dz": 1
+  },
+
+  // ============================================================================
+  // DIMENSIONIERUNGSPARAMETER
+  // Definieren die Auslegungslast des Behälters
+  // ============================================================================
+  "dimensioning_parameter": {
+    
+    // Nominaler Arbeitsdruck (Nominal Working Pressure) in MPa
+    // Für CGH2-Fahrzeuganwendungen typischerweise 35 oder 70 MPa
+    // Der Behälter wird für p_dim = p_nwp × S ausgelegt
+    "p_nwp": 70,
+    
+    // Sicherheitsfaktor zur Erhöhung der Laminatdicke (dimensionslos)
+    // Multipliziert die isotensoide Laminatdicke: h_dim = h_iso × S
+    // Typische Werte:
+    //   2.0   - Minimaler Sicherheitsfaktor nach Regelwerken
+    //   2.25  - Standard für Fahrzeuganwendungen (empfohlen)
+    //   2.5   - Erhöhte Sicherheit für kritische Anwendungen
+    // Hinweis: Höhere Werte führen zu dickeren, schwereren Laminaten
+    "S": 2
+  },
+
+  // ============================================================================
+  // FERTIGUNGSPARAMETER
+  // Beschreiben die wickeltechnischen Randbedingungen
+  // ============================================================================
+  "manufacturing": {
+    
+    // Tex-Zahl des Rovings (Masse in Gramm pro 1000 m Faserlänge)
+    // Bestimmt automatisch Bandbreite und Banddicke:
+    //   Bandbreite: w_b = tex × 5×10⁻³ mm
+    //   Banddicke:  t_b = tex × 2.5625×10⁻⁴ mm
+    // 
+    // Typische Werte und Auswirkungen:
+    //   400 tex  → w_b = 2.0 mm, t_b = 0.10 mm (fein, viele Lagen, beste Struktureigenschaften)
+    //   800 tex  → w_b = 4.0 mm, t_b = 0.21 mm (ausgewogen, empfohlen)
+    //   1200 tex → w_b = 6.0 mm, t_b = 0.31 mm (grob, schnellere Fertigung)
+    //   1600 tex → w_b = 8.0 mm, t_b = 0.41 mm (sehr grob, kürzeste Fertigungszeit)
+    // 
+    // Niedrigere Werte (400-800): Bessere strukturelle Eigenschaften durch mehr,
+    //   dünnere Lagen, aber längere Fertigungszeit
+    // Höhere Werte (1200-1600): Schnellere Fertigung, gröbere Lagenstruktur,
+    //   höhere Werkstoffüberhöhung im Kuppelbereich
+    "tex": 1600,
+    
+    // Reibkoeffizient für nicht-geodätisches Wickeln (dimensionslos)
+    // Bestimmt den maximal nutzbaren Gleitkoeffizienten |λ| ≤ µ
+    // 
+    // Werte:
+    //   0.0 - Geodätisches Wickeln (nur reibungsfreie Ablage)
+    //         Faserwinkel folgt ausschließlich der geodätischen Linie
+    //         Eingeschränkte Winkelsteuerung, aber sichere Ablage
+    //   0.1 - Leicht nicht-geodätisch (konservativ)
+    //   0.2 - Standard für nicht-geodätisches Wickeln (empfohlen)
+    //         Ermöglicht aktive Faserwinkelsteuerung zur besseren
+    //         Annäherung an den isotensoiden Winkel
+    //   0.3 - Aggressiv nicht-geodätisch (erhöhtes Rutschrisiko)
+    // 
+    // Hinweis: Reale Reibkoeffizienten hängen von Harz, Faser und
+    // Prozessbedingungen ab und sollten experimentell validiert werden
+    "mu": 0.2
+  },
+
+  // ============================================================================
+  // OPTIMIERUNGSPARAMETER
+  // Steuern Qualität und Konvergenz der Lagenoptimierung
+  // Detaillierte Erklärung siehe Dissertation Kapitel 2.2
+  // ============================================================================
+  "optimisation": {
+    
+    // Anzahl der Berechnungspunkte entlang der z-Achse (dimensionslos)
+    // Bestimmt die Diskretisierungsauflösung der Behältergeometrie
+    // Höhere Werte = genauere Berechnung, längere Rechenzeit
+    // Typische Werte: 2000-5000
+    // Empfehlung: 4000 für gute Balance zwischen Genauigkeit und Geschwindigkeit
+    "n_idx": 4000,
+
+    // Schrittweite für Gleitkoeffizienten-Optimierung (dimensionslos)
+    // Inkrement für die iterative Anpassung von λ zur MSD-Minimierung
+    // (vgl. Gleichung 2.11 in der Dissertation)
+    // Kleinere Werte: Feinere Optimierung, längere Rechenzeit
+    // Größere Werte: Schnellere Konvergenz, möglicherweise Überschwingen
+    // Typische Werte: 0.002-0.01
+    // Empfehlung: 0.005 als guter Kompromiss
+    "delta_lamb": 0.005,
+    
+    // Schwellwert für MSD-Abbruch in rad (Mean Signed Deviation)
+    // Abbruchkriterium für die λ-Optimierung pro Sektion
+    // (vgl. Gleichung 2.10 in der Dissertation)
+    // Wenn |MSD_k| < ε_MSD, gilt die Sektion als hinreichend optimiert
+    // Kleinere Werte: Bessere Übereinstimmung AWV/iso, längere Iteration
+    // Typische Werte: 0.003-0.006 rad (entspricht ca. 0.17°-0.34°)
+    // Empfehlung: 0.0048 rad ≈ 0.275°
+    "epsilon_MSD": 0.0048,
+    
+    // Maximale Winkelabweichung bei Helix-Lagen in Grad
+    // Schwellwert ε_γ für das Starten einer neuen Lage zur Winkelkorrektur
+    // (vgl. Gleichung 2.13 in der Dissertation)
+    // Wenn γ_AWV < γ_iso - ε_φ, wird eine neue Lage initiiert
+    // Kleinere Werte: Striktere Winkeleinhaltung, mehr Lagen, höhere Masse
+    // Größere Werte: Mehr Winkeltoleranz, weniger Lagen, geringere Masse
+    // Typische Werte: 1.5-3.0°
+    // Empfehlung: 2.0° für ausgewogene Auslegung
+    "epsilon_phi_helical": 2.0,
+    
+    // Maximale Winkelabweichung bei Umfangslagen (Hoop-Lagen) in Grad
+    // Analog zu epsilon_phi_helical, aber für Lagen nahe 90°
+    // Umfangslagen sind kritischer für die Umfangsfestigkeit,
+    // daher typischerweise engere Toleranz
+    // Typische Werte: 0.3-1.0°
+    // Empfehlung: 0.5° für strenge Winkeleinhaltung bei Hoop-Lagen
+    "epsilon_phi_hoop": 0.5,
+    
+    // Faktor für maximal erlaubte Dickenüberschreitung (dimensionslos)
+    // Randbedingung δ_h,γ für die Winkeloptimierung durch neue Lagen
+    // (vgl. Tabelle 2.1 in der Dissertation)
+    // Begrenzt: Σh_j < δ_h × δ_h,γ × h_iso
+    // Kleinere Werte: Weniger Überhöhung erlaubt, mehr Winkelabweichung
+    // Größere Werte: Mehr Überhöhung erlaubt, bessere Winkeleinhaltung
+    // Typische Werte: 1.3-1.8
+    // Empfehlung: 1.5 als ausgewogener Kompromiss
+    "delta_h": 1.5,
+    
+    // Anzahl der Optimierungsbereiche (Sektionen) entlang der z-Achse
+    // Unterteilt den Behälter in n_sec Bereiche für die λ-Optimierung
+    // (vgl. Bild 2.4 in der Dissertation)
+    // Pro Sektion wird ein konstanter λ-Wert optimiert
+    // Mehr Sektionen: Feinere lokale Anpassung, komplexerer λ-Verlauf
+    // Weniger Sektionen: Glatterer λ-Verlauf, einfachere Fertigung
+    // Typische Werte: 10-20
+    // Empfehlung: 15 für gute Balance
+    // Alternative: "dsec" kann anstelle von n_sec verwendet werden
+    //              (feste Sektionslänge in mm statt Anzahl)
+    "n_sec": 15
+  },
+
+  // ============================================================================
+  // SUBKOMPONENTEN
+  // Parameter für Liner und Boss (Balance of Plant)
+  // ============================================================================
+  "sub_components": {
+    
+    // Dichte des Liner-Materials in g/cm³
+    // Typische Werte:
+    //   PA6:   1.14 g/cm³ (Standard für Typ IV)
+    //   PA12:  1.01 g/cm³
+    //   HDPE:  0.95 g/cm³
+    //   PET:   1.38 g/cm³
+    "rho_liner": 1.14,
+    
+    // Liner-Wandstärke in mm (fest vorgegeben)
+    // Wenn angegeben, wird diese Dicke direkt verwendet
+    // Alternative: Berechnung über Permeationsparameter (siehe unten)
+    // Typische Werte: 3-8 mm je nach Material und Anforderung
+    "t_liner": 5,
+    
+    // === ALTERNATIVE LINER-DIMENSIONIERUNG (statt t_liner) ===
+    // Auskommentiert - bei Bedarf aktivieren und t_liner entfernen
+    //
+    // Permeationskoeffizient des Liner-Materials in m²/s
+    // "perm_liner": 1.5e-16,
+    //
+    // Maximale volumetrische Permeationsrate in ml/hr/l
+    // "Q_V_max": 0.1,
+    
+    // Maximaler Boss-Radius im Behälterinneren in mm
+    // Definiert den Bereich mit verändertem Anpressdruck
+    // (vgl. Bild 2.2 in der Dissertation)
+    // Muss größer als r0 (Öffnungsradius der FKV-Schale) sein
+    "r_B": 80,
+    
+    // Masse der Balance of Plant (Ventile, Anschlüsse, etc.) in kg
+    // Wird zur Berechnung der gravimetrischen Speicherdichte addiert
+    // Typische Werte: 5-15 kg je nach Behältergröße und Ausstattung
+    "m_BOP": 8
+  },
+
+  // ============================================================================
+  // BEHÄLTERGEOMETRIE
+  // Definiert Form und Abmessungen des Druckbehälters
+  // ============================================================================
+  "vessel_geometry": {
+    
+    // Betriebsmodus der Berechnung
+    // Optionen:
+    //   "entire_vessel" - Vollständige Behälterauslegung mit Wickelsimulation
+    //                     Berechnet Geometrie, isotensoides Laminat und
+    //                     fertigbaren Lagenaufbau
+    //   "single_layup"  - Einzelner Lagenaufbau für Analysezwecke
+    //                     Für CLT-Analysen ohne vollständige Behältergeometrie
+    "mode": "entire_vessel",
+    
+    // Geometrietyp des Behälters
+    // Optionen:
+    //   "ellipsoid" - Rotationsellipsoid (häufigster Fall für bauraumangepasste Behälter)
+    //   "sphere"    - Kugelförmiger Behälter (a/b = 1)
+    //   "import"    - Import einer benutzerdefinierten Geometrie aus CSV-Datei
+    //                 CSV-Format: z;r (Semikolon-getrennt)
+    "geometry_type": "import",
+    
+    // Öffnungsradius der FKV-Schale (Kuppelöffnung) in mm
+    // Kleinster Radius, an dem die Wicklung beginnt/endet
+    // Muss kleiner als r_B (Boss-Radius) sein
+    // Typische Werte: 15-40 mm
+    // "r0": 30,
+    
+    // Modus zur Geometriedefinition
+    // Optionen:
+    //   "given_axes"   - Halbachsen a und b direkt vorgeben
+    //   "given_volume" - Volumen V und Achsenverhältnis a/b vorgeben
+    //                    Halbachsen werden automatisch berechnet
+    // Bei "import": Dieser Parameter wird ignoriert
+    // "geometry_mode": "given_axes",
+    
+    // === PARAMETER FÜR "given_axes" ===
+    // Halbachse in Rotationsrichtung (Längsachse) in mm
+    // Bei a > b: Verlängertes (prolates) Ellipsoid
+    // Bei a < b: Abgeplattetes (oblates) Ellipsoid
+    // Bei a = b: Kugel
+    // "a": 1200,
+    
+    // Halbachse senkrecht zur Rotationsachse (Radius am Äquator) in mm
+    // "b": 260
+    
+    // === ALTERNATIVE PARAMETER FÜR "given_volume" ===
+    // Auskommentiert - bei Bedarf aktivieren und a, b entfernen
+    //
+    // Verhältnis der Halbachsen a/b (dimensionslos)
+    // "a_b_ratio": 2.5,
+    //
+    // Gewünschtes Innenvolumen in mm³
+    // Beispiel: 50 Liter = 50000000 mm³
+    // "V": 50000000
+    
+    // === PARAMETER FÜR "import" ===
+    // Pfad zur CSV-Datei mit benutzerdefinierter Geometrie
+    "file": "example_tank_asymmetric_conical_full_rechtsundlinksgleich.csv"
+    
+    // === PARAMETER FÜR "sphere" ===
+    // Radius der Kugel in mm
+    // "radius": 250
+  },
+
+  // ============================================================================
+  // MATERIALPARAMETER
+  // Mechanische Eigenschaften des CFK-Verbundwerkstoffs (UD-Schicht)
+  // Alle Werte beziehen sich auf das Faserkoordinatensystem (1=Faserrichtung)
+  // ============================================================================
+  "material": {
+    
+    // --- STEIFIGKEITEN ---
+    
+    // E-Modul in Faserrichtung in MPa
+    // Dominiert das Tragverhalten bei Innendruckbelastung
+    // Typische Werte CFK: 120000-160000 MPa
+    "E11": 139684,
+    
+    // E-Modul quer zur Faser in MPa
+    // Beeinflusst Quersteifigkeit und Faserwinkelberechnung
+    // Typische Werte CFK: 6000-12000 MPa
+    // Hinweis: Bei material_model="monotropic" wird E22=0 gesetzt
+    "E22": 7200,
+    
+    // Schubmodul in der Schichtebene (1-2-Ebene) in MPa
+    // Relevant für Schubübertragung zwischen Lagen
+    // Typische Werte CFK: 3500-6000 MPa
+    "G12": 4500,
+    
+    // Querkontraktionszahl (Poisson-Zahl) ν₁₂ (dimensionslos)
+    // Querkontraktion bei Belastung in Faserrichtung
+    // Typische Werte: 0.25-0.35
+    "niu12": 0.28,
+    
+    // --- FESTIGKEITEN ---
+    
+    // Zugfestigkeit in Faserrichtung in MPa
+    // Maßgebend für die isotensoide Dimensionierung (vgl. Gl. 2.8)
+    // Typische Werte CFK: 2000-3500 MPa
+    "R11t": 2798,
+    
+    // Druckfestigkeit in Faserrichtung in MPa
+    // Relevant für Stabilitätsanalysen und Druckbelastung
+    // Typische Werte CFK: 1000-1800 MPa
+    "R11c": 1470,
+    
+    // Zugfestigkeit quer zur Faser in MPa
+    // Relevant für Matrixzugversagen (IFF1)
+    // Typische Werte CFK: 40-100 MPa
+    "R22t": 69,
+    
+    // Druckfestigkeit quer zur Faser in MPa
+    // Relevant für Matrixdruckversagen (IFF3)
+    // Typische Werte CFK: 120-280 MPa
+    "R22c": 200,
+    
+    // Schubfestigkeit in der Schichtebene in MPa
+    // Relevant für Matrixschubversagen (IFF2)
+    // Typische Werte CFK: 50-120 MPa
+    "R12": 75,
+    
+    // --- THERMISCHE KOEFFIZIENTEN ---
+    
+    // Wärmeausdehnungskoeffizient in Faserrichtung in 1/K
+    // Typischerweise sehr klein oder negativ bei CFK
+    // Typische Werte: -1e-6 bis 5e-6 1/K
+    "alpha_11": 3.1e-06,
+    
+    // Wärmeausdehnungskoeffizient quer zur Faser in 1/K
+    // Deutlich größer als α₁₁
+    // Typische Werte: 20e-6 bis 35e-6 1/K
+    "alpha_22": 2.47e-05,
+    
+    // --- HYGRISCHE KOEFFIZIENTEN ---
+    
+    // Feuchteausdehnungskoeffizient in Faserrichtung (dimensionslos)
+    // Dehnung pro Prozent Feuchteaufnahme
+    "beta_11": 0.00015,
+    
+    // Feuchteausdehnungskoeffizient quer zur Faser (dimensionslos)
+    "beta_22": 0.0048,
+    
+    // --- CUNTZE-PARAMETER (für Versagensanalyse) ---
+    
+    // Interaktionsexponent ṁ für kombinierte Beanspruchung (dimensionslos)
+    // Bestimmt die Interaktion der Versagensmoden
+    // (vgl. Gleichung für Eff_ges in der Dissertation)
+    // Typische Werte: 2.5-4.0
+    // Empfehlung nach Cuntze: 3.1
+    "m": 3.1,
+    
+    // Interaktionsparameter b₂τ für IFF2-Modus (dimensionslos)
+    // Beeinflusst die Schub-Normalspannungs-Interaktion
+    // Typische Werte: 0.9-1.2
+    "b_2_tau": 1.05,
+    
+    // Interaktionsparameter b₂₁ (dimensionslos)
+    // Beeinflusst die Interaktion zwischen IFF-Modi
+    // Typische Werte: 0.1-0.2
+    "b_21": 0.125,
+    
+    // --- SONSTIGE ---
+    
+    // Dichte des ausgehärteten CFK in g/cm³
+    // Für Massenberechnung des Laminats
+    // Typische Werte: 1.45-1.65 g/cm³
+    "rho_cfrp": 1.55
+  }
+}
